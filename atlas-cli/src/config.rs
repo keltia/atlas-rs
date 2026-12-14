@@ -62,40 +62,9 @@ const CONFIG: &str = "config.toml";
 const CONF_NAME: &str = "ripe-atlas";
 
 /// Use the standard location `$HOME/.config`
-#[cfg(unix)]
+#[cfg(windows)]
 const BASEDIR: &str = ".config";
 
-/// Represents the configuration for a set of probes used in the `atlas` client.
-///
-/// ### Fields:
-///
-/// - `pool_size`: An optional `usize` specifying how many probes to include.
-/// - `ptype`: An optional `String` representing the type of the probe (e.g., "area").
-/// - `value`: An optional `String` specifying the value for the probe type (e.g., "WW").
-/// - `tags`: An optional `String` containing tags to include or exclude specific probe features.
-///
-/// ### Example:
-///
-/// ```toml
-/// [probe_set]
-///
-/// pool_size = 42
-/// type = "area"
-/// value = "WW"
-/// tags = "+ipv4"
-/// ```
-///
-/// This struct is part of the [`Config`] and can be used to customize the probe configuration
-/// for the `atlas` client.
-///
-/// ### See also:
-/// - [`Config`] for the main configuration structure.
-/// - [RIPE Atlas API Documentation](https://atlas.ripe.net/) for more details on probe configurations.
-///
- /// Use the standard location `$HOME/.config`
-#[cfg(unix)]
-const BASEDIR: &str = ".config";
- 
 /// Represents the configuration for a set of probes used in the `atlas` client.
 ///
 /// ### Fields:
@@ -258,16 +227,17 @@ impl Config {
 /// Returns the path of the default config file. On Unix systems we use the standard `$HOME/.config`
 /// base directory.
 ///
- pub(crate) fn default_file() -> Result<PathBuf> {
-     let base = BaseDirs::new();
-     let basedir = match base {
-         Some(base) => {
-             #[cfg(unix)]
-             let base = base.home_dir().join(".config");
- 
-             #[cfg(windows)]
-             let base = base.data_local_dir();
-             debug!("base = {base:?}");
+pub(crate) fn default_file() -> Result<PathBuf> {
+    let base = BaseDirs::new();
+    let basedir = match base {
+        Some(base) => {
+            #[cfg(unix)]
+            let base = base.config_local_dir();
+
+            #[cfg(windows)]
+            let base = base.home_dir().join(BASEDIR);
+
+            debug!("base = {base:?}");
             base.join(Path::new(CONF_NAME))
         }
         None => {
@@ -275,16 +245,16 @@ impl Config {
             let homedir = std::env::var("HOME")
                 .map_err(|_| error!("No HOME variable defined, can not continue"))
                 .unwrap();
-             #[cfg(windows)]
+            #[cfg(windows)]
             let homedir = std::env::var("LOCALAPPDATA")
                 .map_err(|_| error!("No LOCALAPPDATA variable defined, can't continue"))
                 .unwrap();
-             debug!("base = {homedir}");
-             #[cfg(unix)]
+            debug!("base = {homedir}");
+            #[cfg(unix)]
             let base = Path::new(&homedir)
                 .join(Path::new(".config"))
                 .join(Path::new(CONF_NAME));
-             #[cfg(windows)]
+            #[cfg(windows)]
             let base = PathBuf::from(homedir).join(CONF_NAME);
             base
         }
